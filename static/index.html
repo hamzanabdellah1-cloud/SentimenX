@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SentimentX — Review Sentiment Classifier</title>
+<style>
+  :root {
+    --ink: #1a1d1f;
+    --paper: #faf9f6;
+    --line: #dcd8cf;
+    --accent: #2f6f4f;
+    --accent-dim: #e3ede6;
+    --neg: #9a3b3b;
+    --neg-dim: #f4e4e1;
+    --mono: 'JetBrains Mono', 'Courier New', monospace;
+    --serif: 'Georgia', 'Times New Roman', serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    line-height: 1.5;
+  }
+
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  header {
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 24px;
+    margin-bottom: 32px;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-size: 32px;
+    margin: 0 0 8px;
+    font-weight: 400;
+  }
+
+  .subtitle {
+    color: #555;
+    font-size: 15px;
+    max-width: 540px;
+  }
+
+  .meta-line {
+    margin-top: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #888;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: #fff;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--ink);
+    resize: vertical;
+  }
+
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+  }
+
+  .examples {
+    margin: 12px 0 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .example-chip {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 100px;
+    background: #fff;
+    color: #666;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+
+  .example-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  button.predict-btn {
+    margin-top: 4px;
+    padding: 11px 22px;
+    background: var(--ink);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  button.predict-btn:hover { background: #000; }
+  button.predict-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+  .result {
+    margin-top: 28px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    display: none;
+  }
+
+  .result.show { display: block; }
+
+  .result-header {
+    padding: 18px 20px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .result-header.positive { background: var(--accent-dim); }
+  .result-header.negative { background: var(--neg-dim); }
+
+  .sentiment-label {
+    font-family: var(--serif);
+    font-size: 22px;
+  }
+
+  .sentiment-label.positive { color: var(--accent); }
+  .sentiment-label.negative { color: var(--neg); }
+
+  .confidence {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: #555;
+  }
+
+  .result-body {
+    padding: 16px 20px;
+    background: #fff;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: #777;
+  }
+
+  .result-body .row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .result-body .row span:first-child {
+    flex-shrink: 0;
+    color: #aaa;
+    width: 110px;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 6px;
+    background: #ece9e2;
+    border-radius: 3px;
+    margin-top: 16px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    transition: width 0.4s ease;
+  }
+
+  .bar-fill.positive { background: var(--accent); }
+  .bar-fill.negative { background: var(--neg); }
+
+  .error-msg {
+    color: var(--neg);
+    font-size: 13px;
+    margin-top: 10px;
+    display: none;
+  }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #999;
+  }
+
+  .footer-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .footer-grid div { line-height: 1.6; }
+  .footer-grid b { color: #666; display: block; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">NLP · Sentiment Classification</div>
+    <h1>SentimentX</h1>
+    <p class="subtitle">
+      Classifies product and service reviews as positive or negative.
+      TF-IDF features (unigrams + bigrams) feeding a comparison of four
+      classical ML models, with a negation-aware preprocessing pipeline.
+    </p>
+    <div class="meta-line" id="model-meta">loading model info…</div>
+  </header>
+
+  <textarea id="review-input" placeholder="Type or paste a review here, e.g. &quot;The battery life is disappointing but the screen quality is excellent.&quot;"></textarea>
+
+  <div class="examples" id="examples"></div>
+
+  <button class="predict-btn" id="predict-btn">Analyze sentiment</button>
+  <div class="error-msg" id="error-msg"></div>
+
+  <div class="result" id="result">
+    <div class="result-header" id="result-header">
+      <span class="sentiment-label" id="sentiment-label">—</span>
+      <span class="confidence" id="confidence-label">—</span>
+    </div>
+    <div class="result-body">
+      <div class="row"><span>cleaned text</span><span id="cleaned-text">—</span></div>
+      <div class="row"><span>model used</span><span id="model-used">—</span></div>
+      <div class="bar-track"><div class="bar-fill" id="bar-fill" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-grid">
+      <div><b>Pipeline</b>negation tagging · lemmatization · TF-IDF (1-2grams)</div>
+      <div><b>Models compared</b>Naive Bayes · LogReg · Linear SVM · RF</div>
+      <div><b>Stack</b>scikit-learn · NLTK · Flask</div>
+    </div>
+  </footer>
+</div>
+
+<script>
+const API_BASE = '/api';
+
+const examples = [
+  "Not bad at all, actually quite good for the price.",
+  "Terrible experience, it broke after two days.",
+  "The food was great but the service was painfully slow.",
+  "This completely exceeded my expectations, amazing!",
+];
+
+const examplesEl = document.getElementById('examples');
+examples.forEach(ex => {
+  const chip = document.createElement('div');
+  chip.className = 'example-chip';
+  chip.textContent = ex.length > 42 ? ex.slice(0, 42) + '…' : ex;
+  chip.title = ex;
+  chip.onclick = () => { document.getElementById('review-input').value = ex; };
+  examplesEl.appendChild(chip);
+});
+
+fetch(`${API_BASE}/health`)
+  .then(r => r.json())
+  .then(d => { document.getElementById('model-meta').textContent = `model loaded: ${d.model}`; })
+  .catch(() => { document.getElementById('model-meta').textContent = 'API offline — start the Flask server (python api/app.py)'; });
+
+document.getElementById('predict-btn').addEventListener('click', async () => {
+  const text = document.getElementById('review-input').value.trim();
+  const errorEl = document.getElementById('error-msg');
+  const resultEl = document.getElementById('result');
+  errorEl.style.display = 'none';
+
+  if (!text) {
+    errorEl.textContent = 'Please enter a review first.';
+    errorEl.style.display = 'block';
+    return;
+  }
+
+  const btn = document.getElementById('predict-btn');
+  btn.disabled = true;
+  btn.textContent = 'Analyzing…';
+
+  try {
+    const res = await fetch(`${API_BASE}/predict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ review: text }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || 'Prediction failed');
+
+    const isPos = data.sentiment === 'positive';
+    document.getElementById('result-header').className = `result-header ${data.sentiment}`;
+    const labelEl = document.getElementById('sentiment-label');
+    labelEl.textContent = isPos ? '▲ Positive' : '▼ Negative';
+    labelEl.className = `sentiment-label ${data.sentiment}`;
+    document.getElementById('confidence-label').textContent = `confidence: ${(data.confidence * 100).toFixed(1)}%`;
+    document.getElementById('cleaned-text').textContent = data.cleaned_text || '(empty after cleaning)';
+    document.getElementById('model-used').textContent = data.model_used;
+
+    const fill = document.getElementById('bar-fill');
+    fill.className = `bar-fill ${data.sentiment}`;
+    fill.style.width = `${(data.confidence * 100).toFixed(1)}%`;
+
+    resultEl.classList.add('show');
+  } catch (e) {
+    errorEl.textContent = e.message;
+    errorEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Analyze sentiment';
+  }
+});
+
+document.getElementById('review-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    document.getElementById('predict-btn').click();
+  }
+});
+</script>
+</body>
+</html>
